@@ -12,6 +12,19 @@
 
   let products = [...localFallback.products];
   let cart = loadCart();
+  async function loadPublishedCatalogue(){
+    try{
+      const response=await fetch("products.json?v="+Date.now(),{cache:"no-store"});
+      if(!response.ok)throw new Error("Catalogue unavailable");
+      const data=await response.json();
+      if(Array.isArray(data.products)&&data.products.length){
+        products=data.products.filter(p=>p&&p.active!==false);
+        window.rosemoonProducts=products;
+      }
+    }catch(error){
+      console.warn("Using built-in Rosemoon catalogue:",error);
+    }
+  }
   let deliveryPlaces=[{id:'pokhara',name:'Pokhara',price:150,active:true}];
   const landing = document.getElementById("landingPage");
   const shop = document.getElementById("shopPage");
@@ -670,7 +683,8 @@
     setLoading(5,"Loading Rosemoon…");
     try{
       setLoading(18,"Loading bouquet collection…");
-      await Promise.allSettled([syncProducts(),waitForFonts()]);
+      await Promise.allSettled([loadPublishedCatalogue(),waitForFonts()]);
+      renderProducts();renderCart();window.rosemoonProducts=products;
       setLoading(72,"Preparing bouquet photos…");
       await Promise.allSettled([preloadProductImages()]);
       setLoading(94,"Finishing Rosemoon…");
