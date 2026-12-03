@@ -57,12 +57,6 @@
     shop.classList.add("active");
     shop.setAttribute("aria-hidden","false");
     window.scrollTo(0,0);
-    music.init();
-    music.userRequested=true;
-    music.index=0;
-    music.loadTitle();
-    // Start playback directly from the Start Shopping user gesture. Never wait for an async fetch here.
-    music.startFromUserGesture();
   }
   start?.addEventListener("click",enterShop);
   // The Start Shopping button must never be trapped behind a slow/unavailable API.
@@ -491,124 +485,6 @@
   document.getElementById("closeGuide")?.addEventListener("click",()=>document.getElementById("guideModal").classList.remove("open"));
   document.querySelector("[data-close-guide]")?.addEventListener("click",()=>document.getElementById("guideModal").classList.remove("open"));
 
-  const music={songs:[],index:0,ready:false,userRequested:false,switchToken:0,cache:{},loading:{},
-    init(){
-      if(this.ready)return;
-      this.ready=true;
-      this.audio=document.getElementById("rosemoonAudio");
-    this.audio.playbackRate=1;
-      this.audio.preload="auto";
-      this.loadMusic();
-      this.audio.addEventListener("ended",()=>this.next(true));
-      this.audio.addEventListener("play",()=>this.state(true));
-      this.audio.addEventListener("pause",()=>this.state(false));
-      this.audio.addEventListener("error",()=>{this.state(false);document.getElementById("songStatus").textContent="Music unavailable"});
-    },
-    loadMusic(){
-      const list=(window.rosemoonMusic||localFallback.music).map(x=>{if(Array.isArray(x))return x;const fileId=String(x?.fileId||"");const url=String(x?.url||"")|| (fileId ? "https://drive.google.com/uc?export=download&id="+encodeURIComponent(fileId) : "");return [x?.title||"",url,fileId];}).filter(x=>x&&x[1]);
-      this.songs=list;
-      if(!this.songs.length){this.audio.removeAttribute("src");this.audio.load();document.getElementById("songTitle").textContent="No music yet";document.getElementById("songStatus").textContent="Add music from Admin";document.getElementById("toggleMusic").disabled=true;return;}
-      document.getElementById("toggleMusic").disabled=false;
-      if(this.index<0||this.index>=this.songs.length)this.index=0;
-      this.loadTitle();
-      this.prepare(this.index);
-    },
-    async prepare(index){
-      const s=this.songs[index];if(!s)return null;
-      const key=s[2]||s[1];
-      if(this.cache[key])return this.cache[key];
-      if(this.loading[key])return this.loading[key];
-      this.loading[key]=(async()=>{
-        try{
-          // No remote music service is configured; use only a direct local/static URL if supplied.
-          if(s[1]){
-            this.cache[key]=s[1];
-            return s[1];
-          }
-          return null;
-        }catch(e){
-          if(s[1]){this.cache[key]=s[1];return s[1];}
-          return null;
-        }finally{delete this.loading[key]}})();
-      return this.loading[key];
-    },
-    startFromUserGesture(){
-      this.init();
-      if(!this.songs.length){this.userRequested=true;document.getElementById("songStatus").textContent="Music loading…";return false;}
-      const s=this.songs[this.index];
-      const key=s[2]||s[1];
-      const src=this.cache[key]||s[1];
-      if(!src){document.getElementById("songStatus").textContent="Music unavailable";return false;}
-      this.audio.pause();
-      this.audio.playbackRate=1;
-      this.audio.preload="auto";
-      if(this.audio.src!==src){this.audio.src=src;this.audio.currentTime=0;}
-      const p=this.audio.play();
-      if(p&&typeof p.catch==="function")p.catch(async()=>{
-        const prepared=await this.prepare(this.index);
-        if(prepared&&this.audio.paused){
-          try{
-            if(this.audio.src!==prepared){this.audio.src=prepared;this.audio.currentTime=0;this.audio.load();}
-            await this.audio.play();
-            return;
-          }catch(e){}
-        }
-        this.state(false);
-        document.getElementById("songStatus").textContent="Tap ▶ to play";
-      });
-      return true;
-    },
-    async play(){
-      this.init();
-      if(!this.songs.length){document.getElementById("songStatus").textContent="Add music from Admin";return false;}
-      const key=this.songs[this.index][2]||this.songs[this.index][1];
-      let src=this.cache[key]||await this.prepare(this.index);
-      if(!src){this.state(false);document.getElementById("songStatus").textContent="Music unavailable";return false;}
-      if(this.audio.src!==src){this.audio.src=src;this.audio.currentTime=0; this.audio.playbackRate=1;this.audio.load();}
-      try{await this.audio.play();return true}catch(e){this.state(false);document.getElementById("songStatus").textContent="Click ▶ to play";return false}
-    },
-    pause(){if(this.audio)this.audio.pause()},
-    async switchTo(index,auto=false){
-      if(!this.songs.length)return false;
-      const token=++this.switchToken;
-      index=(index+this.songs.length)%this.songs.length;
-      const target=this.songs[index];
-      if(this.audio&&!this.audio.paused)this.audio.pause();
-      this.state(false);
-      document.getElementById("songStatus").textContent="Switching…";
-      const src=await this.prepare(index);
-      if(token!==this.switchToken)return false;
-      if(!src){document.getElementById("songStatus").textContent="Music unavailable";return false;}
-      this.index=index;
-      if(this.audio.src!==src){this.audio.src=src;this.audio.currentTime=0; this.audio.playbackRate=1;this.audio.load();}
-      else this.audio.currentTime=0; this.audio.playbackRate=1;
-      try{
-        await this.audio.play();
-        if(token!==this.switchToken)return false;
-        this.loadTitle();
-        return true;
-      }catch(e){
-        if(token!==this.switchToken)return false;
-        this.loadTitle();
-        this.state(false);
-        document.getElementById("songStatus").textContent="Click ▶ to play";
-        return false;
-      }
-    },
-    next(auto=false){return this.switchTo(this.index+1,auto)},
-    prev(){return this.switchTo(this.index-1,false)}
-    ,loadTitle(){const s=this.songs[this.index]||["Rosemoon Music",""];document.getElementById("songTitle").textContent=s[0]||"Rosemoon Music";document.getElementById("songStatus").textContent="Ready"},
-    state(playing){document.getElementById("musicDisc").classList.toggle("playing",playing);document.getElementById("musicWave").classList.toggle("playing",playing);document.getElementById("toggleMusic").textContent=playing?"❚❚":"▶";document.getElementById("toggleMusic").setAttribute("aria-label",playing?"Pause music":"Play music");document.getElementById("songStatus").textContent=playing?"Playing":"Paused"}
-  };
-  document.getElementById("toggleMusic")?.addEventListener("click",()=>{
-    music.init();
-    music.userRequested=true;
-    if(!music.songs.length){document.getElementById("songStatus").textContent="Music is still loading…";syncMusic();return;}
-    if(music.audio.paused){
-      music.play();
-    }else{music.pause();}
-  });document.getElementById("nextSong")?.addEventListener("click",()=>music.next());document.getElementById("prevSong")?.addEventListener("click",()=>music.prev());document.getElementById("muteMusic")?.addEventListener("click",e=>{music.init();music.audio.muted=!music.audio.muted;e.currentTarget.textContent=music.audio.muted?"🔇":"🔊"});
-
   document.getElementById("orderForm")?.addEventListener("submit",async e=>{
     e.preventDefault();
     const note=document.getElementById("formNote");
@@ -741,12 +617,6 @@
     window.rosemoonProducts=products;
     renderProducts();
   }
-  async function syncMusic(){
-    music.init();
-    music.loadMusic();
-    return 0;
-  }
-
   function collectProductImageUrls(){
     const urls=new Set();
     products.filter(p=>p&&p.active!==false).forEach(p=>{
@@ -790,55 +660,6 @@
       new Promise(resolve=>setTimeout(resolve,8000))
     ]);
   }
-
-  async function prepareFirstMusic(){
-    if(!music.songs.length){setLoading(76,"No music yet");return;}
-    setLoading(60,"Downloading music…");
-    // Fetch/cache every track, then wait for the browser to decode enough audio
-    // to play it. A URL in the cache alone does not mean the audio is ready.
-    const prepared=await Promise.allSettled(music.songs.map((song,index)=>music.prepare(index)));
-    const sources=prepared.map((r)=>r.status==="fulfilled"?r.value:null);
-    music.preloadPlayers=[];
-    const waitUntilPlayable=(player,src,timeoutMs=15000)=>new Promise(resolve=>{
-      let settled=false;
-      const done=ok=>{
-        if(settled)return;
-        settled=true;
-        clearTimeout(timer);
-        player.removeEventListener("canplay",onReady);
-        player.removeEventListener("error",onError);
-        resolve(ok);
-      };
-      const onReady=()=>done(true);
-      const onError=()=>done(false);
-      const timer=setTimeout(()=>done(false),timeoutMs);
-      player.preload="auto";
-      player.addEventListener("canplay",onReady,{once:true});
-      player.addEventListener("error",onError,{once:true});
-      if(player.src!==src)player.src=src;
-      player.load();
-      if(player.readyState>=3)done(true);
-    });
-    const checks=sources.map(async(src,index)=>{
-      if(!src)return false;
-      const player=index===0?music.audio:new Audio();
-      if(index!==0)music.preloadPlayers.push(player);
-      return waitUntilPlayable(player,src);
-    });
-    const results=await Promise.all(checks);
-    const readyCount=results.filter(Boolean).length;
-    if(sources[0]&&music.audio){
-      music.index=0;
-      music.audio.pause();
-      music.loadTitle();
-    }else if(music.audio){
-      document.getElementById("songStatus").textContent="Music unavailable";
-    }
-    setLoading(78,readyCount===music.songs.length
-      ? "All "+readyCount+" songs ready"
-      : readyCount+" of "+music.songs.length+" songs playable");
-  }
-
 
   renderProducts();renderCart();window.rosemoonProducts=products;
 
