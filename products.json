@@ -1,0 +1,44 @@
+{
+  "products": [
+    {
+      "id": "small",
+      "category": "Small",
+      "name": "Small Bouquet",
+      "price": 500,
+      "stock": 8,
+      "imageUrl": "assets/small.webp",
+      "active": true,
+      "description": "{\"rosemoonCategory\":true,\"categorySort\":1,\"options\":[{\"type\":\"Ready-made Bouquet\",\"emoji\":\"🌹\",\"price\":500,\"imageUrl\":\"assets/small.webp\"}]}"
+    },
+    {
+      "id": "medium",
+      "category": "Medium",
+      "name": "Medium Bouquet",
+      "price": 800,
+      "stock": 5,
+      "imageUrl": "assets/medium.webp",
+      "active": true,
+      "description": "{\"rosemoonCategory\":true,\"categorySort\":2,\"options\":[{\"type\":\"Ready-made Bouquet\",\"emoji\":\"🌸\",\"price\":800,\"imageUrl\":\"assets/medium.webp\"}]}"
+    },
+    {
+      "id": "large",
+      "category": "Large",
+      "name": "Large Bouquet",
+      "price": 1500,
+      "stock": 3,
+      "imageUrl": "assets/large.webp",
+      "active": true,
+      "description": "{\"rosemoonCategory\":true,\"categorySort\":3,\"options\":[{\"type\":\"Ready-made Bouquet\",\"emoji\":\"🌷\",\"price\":1500,\"imageUrl\":\"assets/large.webp\"}]}"
+    },
+    {
+      "id": "flower-basket",
+      "category": "Flower Basket",
+      "name": "Flower Basket",
+      "price": 1800,
+      "stock": 6,
+      "imageUrl": "assets/basket.webp",
+      "active": true,
+      "description": "{\"rosemoonCategory\":true,\"categorySort\":4,\"options\":[{\"type\":\"Ready-made Flower Basket\",\"emoji\":\"💐\",\"price\":1800,\"imageUrl\":\"assets/basket.webp\"}]}"
+    }
+  ]
+}

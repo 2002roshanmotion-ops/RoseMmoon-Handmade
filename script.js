@@ -1,14 +1,30 @@
 (() => {
-  const API_URL = "https://script.google.com/macros/s/AKfycbw3ovS6hIwHLhp50Xrs-6ejMxZkI_q-AhB-Mz6JXbsIRKSphJcMoqBELVY4nUogRR__/exec";
   const CART_KEY = "rosemoonCartV4";
   const localFallback = {
-    // The API is the single source of truth. Never invent default products in the customer site.
-    products: [],
+    products: [
+      {id:"small",category:"Small",name:"Small Bouquet",price:500,stock:8,imageUrl:"assets/small.webp",active:true,description:JSON.stringify({rosemoonCategory:true,categorySort:1,options:[{type:"Ready-made Bouquet",emoji:"🌹",price:500,imageUrl:"assets/small.webp"}]})},
+      {id:"medium",category:"Medium",name:"Medium Bouquet",price:800,stock:5,imageUrl:"assets/medium.webp",active:true,description:JSON.stringify({rosemoonCategory:true,categorySort:2,options:[{type:"Ready-made Bouquet",emoji:"🌸",price:800,imageUrl:"assets/medium.webp"}]})},
+      {id:"large",category:"Large",name:"Large Bouquet",price:1500,stock:3,imageUrl:"assets/large.webp",active:true,description:JSON.stringify({rosemoonCategory:true,categorySort:3,options:[{type:"Ready-made Bouquet",emoji:"🌷",price:1500,imageUrl:"assets/large.webp"}]})},
+      {id:"flower-basket",category:"Flower Basket",name:"Flower Basket",price:1800,stock:6,imageUrl:"assets/basket.webp",active:true,description:JSON.stringify({rosemoonCategory:true,categorySort:4,options:[{type:"Ready-made Flower Basket",emoji:"💐",price:1800,imageUrl:"assets/basket.webp"}]})}
+    ],
     music: []
   };
 
   let products = [...localFallback.products];
   let cart = loadCart();
+  async function loadPublishedCatalogue(){
+    try{
+      const response=await fetch("products.json?v="+Date.now(),{cache:"no-store"});
+      if(!response.ok)throw new Error("Catalogue unavailable");
+      const data=await response.json();
+      if(Array.isArray(data.products)&&data.products.length){
+        products=data.products.filter(p=>p&&p.active!==false);
+        window.rosemoonProducts=products;
+      }
+    }catch(error){
+      console.warn("Using built-in Rosemoon catalogue:",error);
+    }
+  }
   let deliveryPlaces=[{id:'pokhara',name:'Pokhara',price:150,active:true}];
   const landing = document.getElementById("landingPage");
   const shop = document.getElementById("shopPage");
@@ -54,12 +70,6 @@
     shop.classList.add("active");
     shop.setAttribute("aria-hidden","false");
     window.scrollTo(0,0);
-    music.init();
-    music.userRequested=true;
-    music.index=0;
-    music.loadTitle();
-    // Start playback directly from the Start Shopping user gesture. Never wait for an async fetch here.
-    music.startFromUserGesture();
   }
   start?.addEventListener("click",enterShop);
   // The Start Shopping button must never be trapped behind a slow/unavailable API.
@@ -81,12 +91,7 @@
     }
     return s;
   }
-  const categoryImages={
-    small:"https://drive.google.com/thumbnail?id=1ylFqs2sOR4cD1qiSim2WA8j4vzOpxLbF&sz=w1600",
-    medium:"https://drive.google.com/thumbnail?id=1XnzoVMRUHLgt3NX6rYGOEdrajW0i3eTf&sz=w1600",
-    large:"https://drive.google.com/thumbnail?id=1SdKdIhQbWoJTCQa2s1R7_5rxsufpz0wp&sz=w1600",
-    "flower basket":"https://drive.google.com/thumbnail?id=1Kx5wAgLI21Whr5spBHJLJITkx7p3Vnfy&sz=w1600"
-  };
+  const categoryImages={small:"assets/small.webp",medium:"assets/medium.webp",large:"assets/large.webp","flower basket":"assets/basket.webp"};
   const categoryOrder=["Small","Medium","Large","Flower Basket","Others"];
   function categoryImageFor(p){
     let savedCategoryImage='';
@@ -401,23 +406,7 @@
     const cartBtn=document.getElementById('openCartBtn');
     const count=document.getElementById('headerCartCount');
     const layer=document.getElementById('cartFxLayer')||(()=>{const x=document.createElement('div');x.id='cartFxLayer';document.body.appendChild(x);return x
-  async function syncWebsiteLayout(){
-    try{
-      const r=await fetchWithTimeout(`${API_URL}?action=layout&_=${Date.now()}`,{cache:"no-store"},8000);
-      const d=await r.json();
-      if(!d.success||!d.layout)return;
-      const desk=d.layout.desktop||{},mob=d.layout.mobile||{},root=document.documentElement;
-      root.style.setProperty("--rm-image-width",(Number(desk.width)||100)+"%");
-      root.style.setProperty("--rm-image-height",(Number(desk.height)||74)+"vh");
-      root.style.setProperty("--rm-image-fit",desk.fit==="cover"?"cover":"contain");
-      root.style.setProperty("--rm-image-radius",(Number.isFinite(Number(desk.radius))?Number(desk.radius):18)+"px");
-      root.style.setProperty("--rm-mobile-image-width",(Number(mob.width)||100)+"%");
-      root.style.setProperty("--rm-mobile-image-height",(Number(mob.height)||74)+"vh");
-      root.style.setProperty("--rm-mobile-image-fit",mob.fit==="cover"?"cover":"contain");
-      root.style.setProperty("--rm-mobile-image-radius",(Number.isFinite(Number(mob.radius))?Number(mob.radius):18)+"px");
-    }catch(e){console.warn("Rosemoon layout settings unavailable; using default layout.",e)}
-  }
-  syncWebsiteLayout();
+  // Layout is fully local; no remote settings service is used.
 
 
 
@@ -508,139 +497,6 @@
   document.getElementById("openGuide")?.addEventListener("click",()=>document.getElementById("guideModal").classList.add("open"));
   document.getElementById("closeGuide")?.addEventListener("click",()=>document.getElementById("guideModal").classList.remove("open"));
   document.querySelector("[data-close-guide]")?.addEventListener("click",()=>document.getElementById("guideModal").classList.remove("open"));
-
-  const music={songs:[],index:0,ready:false,userRequested:false,switchToken:0,cache:{},loading:{},
-    init(){
-      if(this.ready)return;
-      this.ready=true;
-      this.audio=document.getElementById("rosemoonAudio");
-    this.audio.playbackRate=1;
-      this.audio.preload="auto";
-      this.loadMusic();
-      this.audio.addEventListener("ended",()=>this.next(true));
-      this.audio.addEventListener("play",()=>this.state(true));
-      this.audio.addEventListener("pause",()=>this.state(false));
-      this.audio.addEventListener("error",()=>{this.state(false);document.getElementById("songStatus").textContent="Music unavailable"});
-    },
-    loadMusic(){
-      const list=(window.rosemoonMusic||localFallback.music).map(x=>{if(Array.isArray(x))return x;const fileId=String(x?.fileId||"");const url=String(x?.url||"")|| (fileId ? "https://drive.google.com/uc?export=download&id="+encodeURIComponent(fileId) : "");return [x?.title||"",url,fileId];}).filter(x=>x&&x[1]);
-      this.songs=list;
-      if(!this.songs.length){this.audio.removeAttribute("src");this.audio.load();document.getElementById("songTitle").textContent="No music yet";document.getElementById("songStatus").textContent="Add music from Admin";document.getElementById("toggleMusic").disabled=true;return;}
-      document.getElementById("toggleMusic").disabled=false;
-      if(this.index<0||this.index>=this.songs.length)this.index=0;
-      this.loadTitle();
-      this.prepare(this.index);
-    },
-    async prepare(index){
-      const s=this.songs[index];if(!s)return null;
-      const key=s[2]||s[1];
-      if(this.cache[key])return this.cache[key];
-      if(this.loading[key])return this.loading[key];
-      this.loading[key]=(async()=>{
-        try{
-          // Use the Apps Script music endpoint first. This avoids Google Drive
-          // download/redirect problems that can make HTML audio report "unavailable".
-          if(s[2]){
-            const controller=new AbortController();
-            const timer=setTimeout(()=>controller.abort(),30000);
-            try{
-              const r=await fetch(`${API_URL}?action=musicFile&fileId=${encodeURIComponent(s[2])}&_=${Date.now()}`,{cache:"no-store",signal:controller.signal});
-              const d=await r.json();
-              if(d.success&&d.base64){
-                const src=`data:audio/mpeg;base64,${d.base64}`;
-                this.cache[key]=src;
-                return src;
-              }
-            }finally{clearTimeout(timer)}
-          }
-          // Fall back to the saved Admin URL if the server proxy cannot return the file.
-          if(s[1]){
-            this.cache[key]=s[1];
-            return s[1];
-          }
-          return null;
-        }catch(e){
-          if(s[1]){this.cache[key]=s[1];return s[1];}
-          return null;
-        }finally{delete this.loading[key]}})();
-      return this.loading[key];
-    },
-    startFromUserGesture(){
-      this.init();
-      if(!this.songs.length){this.userRequested=true;document.getElementById("songStatus").textContent="Music loading…";return false;}
-      const s=this.songs[this.index];
-      const key=s[2]||s[1];
-      const src=this.cache[key]||s[1];
-      if(!src){document.getElementById("songStatus").textContent="Music unavailable";return false;}
-      this.audio.pause();
-      this.audio.playbackRate=1;
-      this.audio.preload="auto";
-      if(this.audio.src!==src){this.audio.src=src;this.audio.currentTime=0;}
-      const p=this.audio.play();
-      if(p&&typeof p.catch==="function")p.catch(async()=>{
-        const prepared=await this.prepare(this.index);
-        if(prepared&&this.audio.paused){
-          try{
-            if(this.audio.src!==prepared){this.audio.src=prepared;this.audio.currentTime=0;this.audio.load();}
-            await this.audio.play();
-            return;
-          }catch(e){}
-        }
-        this.state(false);
-        document.getElementById("songStatus").textContent="Tap ▶ to play";
-      });
-      return true;
-    },
-    async play(){
-      this.init();
-      if(!this.songs.length){document.getElementById("songStatus").textContent="Add music from Admin";return false;}
-      const key=this.songs[this.index][2]||this.songs[this.index][1];
-      let src=this.cache[key]||await this.prepare(this.index);
-      if(!src){this.state(false);document.getElementById("songStatus").textContent="Music unavailable";return false;}
-      if(this.audio.src!==src){this.audio.src=src;this.audio.currentTime=0; this.audio.playbackRate=1;this.audio.load();}
-      try{await this.audio.play();return true}catch(e){this.state(false);document.getElementById("songStatus").textContent="Click ▶ to play";return false}
-    },
-    pause(){if(this.audio)this.audio.pause()},
-    async switchTo(index,auto=false){
-      if(!this.songs.length)return false;
-      const token=++this.switchToken;
-      index=(index+this.songs.length)%this.songs.length;
-      const target=this.songs[index];
-      if(this.audio&&!this.audio.paused)this.audio.pause();
-      this.state(false);
-      document.getElementById("songStatus").textContent="Switching…";
-      const src=await this.prepare(index);
-      if(token!==this.switchToken)return false;
-      if(!src){document.getElementById("songStatus").textContent="Music unavailable";return false;}
-      this.index=index;
-      if(this.audio.src!==src){this.audio.src=src;this.audio.currentTime=0; this.audio.playbackRate=1;this.audio.load();}
-      else this.audio.currentTime=0; this.audio.playbackRate=1;
-      try{
-        await this.audio.play();
-        if(token!==this.switchToken)return false;
-        this.loadTitle();
-        return true;
-      }catch(e){
-        if(token!==this.switchToken)return false;
-        this.loadTitle();
-        this.state(false);
-        document.getElementById("songStatus").textContent="Click ▶ to play";
-        return false;
-      }
-    },
-    next(auto=false){return this.switchTo(this.index+1,auto)},
-    prev(){return this.switchTo(this.index-1,false)}
-    ,loadTitle(){const s=this.songs[this.index]||["Rosemoon Music",""];document.getElementById("songTitle").textContent=s[0]||"Rosemoon Music";document.getElementById("songStatus").textContent="Ready"},
-    state(playing){document.getElementById("musicDisc").classList.toggle("playing",playing);document.getElementById("musicWave").classList.toggle("playing",playing);document.getElementById("toggleMusic").textContent=playing?"❚❚":"▶";document.getElementById("toggleMusic").setAttribute("aria-label",playing?"Pause music":"Play music");document.getElementById("songStatus").textContent=playing?"Playing":"Paused"}
-  };
-  document.getElementById("toggleMusic")?.addEventListener("click",()=>{
-    music.init();
-    music.userRequested=true;
-    if(!music.songs.length){document.getElementById("songStatus").textContent="Music is still loading…";syncMusic();return;}
-    if(music.audio.paused){
-      music.play();
-    }else{music.pause();}
-  });document.getElementById("nextSong")?.addEventListener("click",()=>music.next());document.getElementById("prevSong")?.addEventListener("click",()=>music.prev());document.getElementById("muteMusic")?.addEventListener("click",e=>{music.init();music.audio.muted=!music.audio.muted;e.currentTarget.textContent=music.audio.muted?"🔇":"🔊"});
 
   document.getElementById("orderForm")?.addEventListener("submit",async e=>{
     e.preventDefault();
@@ -769,41 +625,11 @@
     note.textContent="Your order message is shown above. Tap Copy Order Message, then Open TikTok @smoon991, open your messages, paste the message, and send it. Your order is not confirmed until you send the DM and Rosemoon replies.";
   });
 
-  async function fetchWithTimeout(url,options={},timeoutMs=8000){
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),timeoutMs);
-    try{return await fetch(url,{...options,signal:controller.signal});}
-    finally{clearTimeout(timer)}
-  }
-
   async function syncProducts(){
-    try{
-      const r=await fetchWithTimeout(`${API_URL}?action=products&_=${Date.now()}`,{cache:"no-store"},8000);
-      const d=await r.json();
-      if(d.success&&Array.isArray(d.products)){
-        products=d.products.filter(p=>p&&p.active!==false);
-      }
-    }catch(e){console.warn("Rosemoon products sync unavailable; using current products.",e)}
+    products=localFallback.products.filter(p=>p.active!==false);
     window.rosemoonProducts=products;
     renderProducts();
   }
-  async function syncMusic(){
-    try{
-      const r=await fetchWithTimeout(`${API_URL}?action=music&_=${Date.now()}`,{cache:"no-store"},8000);
-      const d=await r.json();
-      if(d.success&&Array.isArray(d.music)){
-        window.rosemoonMusic=d.music.filter(x=>x.active!==false).sort((a,b)=>a.sort-b.sort).map(x=>{
-          const fileId=String(x.fileId||"");
-          const url=String(x.url||"") || (fileId ? "https://drive.google.com/uc?export=download&id="+encodeURIComponent(fileId) : "");
-          return [x.title||"",url,fileId];
-        }).filter(x=>x[1]);
-      }
-    }catch(e){console.warn("Rosemoon music sync unavailable; using current music.",e)}
-    music.init();
-    music.loadMusic();
-    return music.songs.length;
-  }
-
   function collectProductImageUrls(){
     const urls=new Set();
     products.filter(p=>p&&p.active!==false).forEach(p=>{
@@ -848,80 +674,19 @@
     ]);
   }
 
-  async function prepareFirstMusic(){
-    if(!music.songs.length){setLoading(76,"No music yet");return;}
-    setLoading(60,"Downloading music…");
-    // Fetch/cache every track, then wait for the browser to decode enough audio
-    // to play it. A URL in the cache alone does not mean the audio is ready.
-    const prepared=await Promise.allSettled(music.songs.map((song,index)=>music.prepare(index)));
-    const sources=prepared.map((r)=>r.status==="fulfilled"?r.value:null);
-    music.preloadPlayers=[];
-    const waitUntilPlayable=(player,src,timeoutMs=15000)=>new Promise(resolve=>{
-      let settled=false;
-      const done=ok=>{
-        if(settled)return;
-        settled=true;
-        clearTimeout(timer);
-        player.removeEventListener("canplay",onReady);
-        player.removeEventListener("error",onError);
-        resolve(ok);
-      };
-      const onReady=()=>done(true);
-      const onError=()=>done(false);
-      const timer=setTimeout(()=>done(false),timeoutMs);
-      player.preload="auto";
-      player.addEventListener("canplay",onReady,{once:true});
-      player.addEventListener("error",onError,{once:true});
-      if(player.src!==src)player.src=src;
-      player.load();
-      if(player.readyState>=3)done(true);
-    });
-    const checks=sources.map(async(src,index)=>{
-      if(!src)return false;
-      const player=index===0?music.audio:new Audio();
-      if(index!==0)music.preloadPlayers.push(player);
-      return waitUntilPlayable(player,src);
-    });
-    const results=await Promise.all(checks);
-    const readyCount=results.filter(Boolean).length;
-    if(sources[0]&&music.audio){
-      music.index=0;
-      music.audio.pause();
-      music.loadTitle();
-    }else if(music.audio){
-      document.getElementById("songStatus").textContent="Music unavailable";
-    }
-    setLoading(78,readyCount===music.songs.length
-      ? "All "+readyCount+" songs ready"
-      : readyCount+" of "+music.songs.length+" songs playable");
-  }
-
-
   renderProducts();renderCart();window.rosemoonProducts=products;
 
   // Complete the important first-visit work before revealing the landing page.
   // Each independent task is allowed to finish even if another service is unavailable.
-  if(start)start.disabled=true;
+  if(start)start.disabled=false;
   (async()=>{
     setLoading(5,"Loading Rosemoon…");
     try{
-      setLoading(18,"Loading products & inventory…");
-      const initialTasks=await Promise.allSettled([
-        syncProducts(),
-        syncMusic(),
-        waitForFonts()
-      ]);
-      initialTasks.forEach((result,index)=>{
-        if(result.status==="rejected")console.warn("Rosemoon startup task failed:",index,result.reason);
-      });
-      setLoading(42,"Preparing flowers, images & music…");
-      const preparation=await Promise.allSettled([
-        prepareFirstMusic(),
-        preloadProductImages()
-      ]);
-      preparation.forEach((result,index)=>{
-        if(result.status==="rejected")console.warn("Rosemoon preparation failed:",index,result.reason);
-      });
+      setLoading(18,"Loading bouquet collection…");
+      await Promise.allSettled([loadPublishedCatalogue(),waitForFonts()]);
+      renderProducts();renderCart();window.rosemoonProducts=products;
+      setLoading(72,"Preparing bouquet photos…");
+      await Promise.allSettled([preloadProductImages()]);
       setLoading(94,"Finishing Rosemoon…");
     }catch(e){
       console.error("Rosemoon startup error:",e);
@@ -932,6 +697,6 @@
       finishLoading();
     }
   })();
-  setInterval(syncProducts,30000);setInterval(syncMusic,30000);
+  // Product catalogue is static and local; no background API polling.
   document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeFlowerPopup();document.getElementById("guideModal").classList.remove("open");closeCart()}});
 })();
